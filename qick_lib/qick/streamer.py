@@ -133,7 +133,7 @@ class DataStreamer():
                         # for each adc channel get the single shot data and add it to the buffer
                         for iCh, ch in enumerate(ch_list):
                             newpoints = newshots*reads_per_count[iCh]
-                            avg_maxlen = self.soc['readouts'][0]['avg_maxlen']
+                            avg_maxlen = self.soc['readouts'][ch]['avg_maxlen']
                             if newpoints >= avg_maxlen:
                                 raise RuntimeError("Overflowed the averages buffer (%d unread samples >= buffer size %d)."
                                                    % (newpoints, avg_maxlen) +
