@@ -78,7 +78,7 @@ class QickParam:
         # this check catches the situation where a QickParam might get used in two different places and confuse get_actual_values
         # this shouldn't happen, because we copy the pulse and timed-instruction parameters
         if self.raw_param is not None:
-            logger.warn("the same QickParam is being converted to QickRawParam twice")
+            logger.warning("the same QickParam is being converted to QickRawParam twice")
         start = to_int(self.start, scale, quantize=quantize, parname=parname, trunc=trunc)
         spans = {k: to_int(v, scale, quantize=quantize, parname=parname, trunc=trunc) for k,v in self.spans.items()}
         self.raw_param = QickRawParam(par=parname, start=start, spans=spans, quantize=quantize)
@@ -294,7 +294,7 @@ class QickRawParam(SimpleClass):
 
     def to_steps(self, loops):
         if self.steps is not None:
-            logger.warn("to_steps is getting called twice on this QickRawParam")
+            logger.warning("to_steps is getting called twice on this QickRawParam")
         self.steps = {}
         for loop, r in self.spans.items():
             nSteps = loops[loop]
@@ -997,7 +997,7 @@ class Pulse(TimedMacro):
             prog.set_timestamp(t + pulse_length, gen_ch=self.ch)
         else:
             if t<ts:
-                logger.warn("warning: pulse time %s appears to conflict with previous pulse ending at %s?"%(t, ts))
+                logger.warning("warning: pulse time %s appears to conflict with previous pulse ending at %s?"%(t, ts))
                 prog.set_timestamp(ts + pulse_length, gen_ch=self.ch)
             else:
                 prog.set_timestamp(t + pulse_length, gen_ch=self.ch)
