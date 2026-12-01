@@ -323,6 +323,8 @@ class QickRawParam(SimpleClass):
     def __copy__(self):
         newparam = QickRawParam(self.par, self.start, copy.copy(self.spans), self.quantize)
         newparam.steps = copy.copy(self.steps)
+        newparam.scale = self.scale
+        newparam.offset = self.offset
         return newparam
     def __imul__(self, a):
         # multiplying a QickRawParam by a int or Fraction yields a QickRawParam
