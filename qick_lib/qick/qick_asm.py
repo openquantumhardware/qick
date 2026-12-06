@@ -69,6 +69,8 @@ class QickConfig():
             label = "%d_%d on JHC%d, or QICK box DAC port %d" % (block, tile + 228, jhc_connector, box_port)
         elif self['board']=='RFSoC4x2':
             label = {'00': 'DAC_B', '20': 'DAC_A'}[dacname]
+        elif self['board']=='RFSoC2x4':
+            label = {'00': 'DAC_D', '02': 'DAC_C', '20': 'DAC_B', '22': 'DAC_A'}[dacname]
         return "DAC tile %d, blk %d is %s" % (tile, block, label)
 
     def _describe_adc(self, adcname):
@@ -87,6 +89,8 @@ class QickConfig():
                 label = "%d_%d on JHC%d" % (block, tile + 224, jhc_connector)
         elif self['board']=='RFSoC4x2':
             label = {'00': 'ADC_D', '02': 'ADC_C', '20': 'ADC_B', '22': 'ADC_A'}[adcname]
+        elif self['board']=='RFSoC2x4':
+            label = {'00': 'ADC_B', '20': 'ADC_A'}[adcname]
         return "ADC tile %d, blk %d is %s" % (tile, block, label)
 
     def description(self):
@@ -123,6 +127,8 @@ class QickConfig():
                     groupnames.append("tProc %s"%(src_id))
             groupdescs.append('[' + ', '.join(groupnames) + ']')
         lines.append('\tGroups of related clocks: ' + ', '.join(groupdescs))
+
+        lines.append("\n\tDAC output power mode: %s" % (self['rf']['dac_power']))
 
         if 'gens' in self._cfg: # self['gens'] may not exist for a non-tproc firmware
             lines.append("\n\t%d signal generator channels:" % (len(self['gens'])))
@@ -794,7 +800,11 @@ class QickConfig():
             tone['freq_int'] = self.freq2reg(f_rounded, gen_ch=gen_ch)
             if gencfg['has_gain']:
                 gain = 1.0 if gains is None else gains[i]
+                if abs(gain) > 1:
+                    raise RuntimeError("generator %d tone %d has gain %f, but gain must be in [-1, 1] (a fraction of full scale)" % (gen_ch, i, gain))
                 tone['gain_int'] = int(np.round(gain * gencfg['maxv']))
+                if gain != 0 and tone['gain_int'] == 0:
+                    logger.warning("generator %d tone %d has gain %g, which rounds to 0 (the gain step is 1/%d of full scale)" % (gen_ch, i, gain, gencfg['maxv']))
                 tone['gain_rounded'] = tone['gain_int']/gencfg['maxv']
             if gencfg['has_phase']:
                 phase = 0.0 if phases is None else phases[i]
@@ -803,7 +813,7 @@ class QickConfig():
             tones.append(tone)
         return tones
 
-    def calc_ro_regs(self, rocfg, phase, sel):
+    def calc_ro_regs(self, rocfg, phase, sel, ch=None):
         """Calculate the settings to configure a readout.
 
         Returns
@@ -813,16 +823,17 @@ class QickConfig():
         """
 
         ro_regs = {}
+        ro_name = "a readout" if ch is None else "readout %d" % (ch)
         if rocfg['has_outsel']:
             ro_regs['sel'] = sel
         elif sel != 'product':
-            raise RuntimeError("sel parameter was specified for readout %d, which doesn't support this parameter" % (ch))
+            raise RuntimeError("sel parameter was specified for %s which doesn't support this parameter" % (ro_name))
         # calculate phase register
         if 'b_phase' in rocfg:
             ro_regs['phase_int'] = self.deg2int(phase, rocfg)
             ro_regs['phase_rounded'] = self.int2deg(ro_regs['phase_int'], rocfg)
         elif phase != 0:
-            raise RuntimeError("phase parameter was specified for readout %d, which doesn't support this parameter" % (ch))
+            raise RuntimeError("phase parameter was specified for %s which doesn't support this parameter" % (ro_name))
         return ro_regs
 
     def calc_ro_freq(self, rocfg, ro_pars, ro_regs, absolute_freqs, mixer_freq, flip_freq=False):
@@ -1423,7 +1434,7 @@ class AbsQickProgram(ABC):
                 raise RuntimeError("readout %d is static (PYNQ-configured) - frequency must be set in declaration"%(ch))
             cfg['freq'] = freq
             cfg['gen_ch'] = gen_ch
-            cfg['ro_config'] = self.soccfg.calc_ro_regs(ro_cfg, phase, sel)
+            cfg['ro_config'] = self.soccfg.calc_ro_regs(ro_cfg, phase, sel, ch=ch)
         else: # readout is controlled by tProc
             if phase!=0 or sel!='product' or freq is not None or gen_ch is not None:
                 raise RuntimeError("readout %d is dynamic (tProc-configured) - freq/phase/sel parameters are set using tProc instructions, not in declaration"%(ch))
@@ -1504,7 +1515,7 @@ class AbsQickProgram(ABC):
                 soc.config_buf(ch, length=cfg['length'])
             soc.enable_buf(ch, enable_avg=enable_avg, enable_buf=enable_buf)
 
-    def declare_gen(self, ch, nqz=1, mixer_freq=None, mux_freqs=None, mux_gains=None, mux_phases=None, ro_ch=None):
+    def declare_gen(self, ch, nqz=1, mixer_freq=None, mixer_fullscale=False, mux_freqs=None, mux_gains=None, mux_phases=None, ro_ch=None):
         """Add a channel to the program's list of signal generators.
 
         If this is a generator with a mixer (interpolated or muxed generator), you may define a mixer frequency.
@@ -1523,6 +1534,8 @@ class AbsQickProgram(ABC):
             Setting the NQZ to 2 increases output power in the 2nd/3rd Nyquist zones.
         mixer_freq : float, optional
             Mixer frequency (in MHz)
+        mixer_fullscale : bool
+            DACs with mixers have a built-in scale factor of 0.7 to prevent overflow (see https://docs.amd.com/r/en-US/pg269-rf-data-converter/RF-DAC-Numerical-Controlled-Oscillator-and-Mixer). If this is set to True, the scale factor will be bypassed and you will get the full DAC range.
         mux_freqs : list of float, optional
             Tone frequencies for the muxed generator (in MHz).
             For tProc v1 programs these should be given as offsets relative to the digital mixer frequency.
@@ -1544,12 +1557,15 @@ class AbsQickProgram(ABC):
             if mixer_freq is None:
                 raise RuntimeError("generator %d has a digital mixer, but no mixer_freq was defined" % (ch))
             cfg['mixer_freq'] = self.soccfg.calc_mixer_freq(ch, mixer_freq, nqz, ro_ch)
+            cfg['mixer_fullscale'] = mixer_fullscale
         else:
             if mixer_freq is not None:
                 logger.warning("generator %d doesn't have a digital mixer, but mixer_freq was defined" % (ch))
         if 'n_tones' in gencfg:
             if mux_freqs is None:
                 raise RuntimeError("generator %d is multiplexed, but no mux_freqs were defined" % (ch))
+            if len(mux_freqs) > gencfg['n_tones']:
+                raise RuntimeError("generator %d supports %d tones, but %d mux_freqs were defined" % (ch, gencfg['n_tones'], len(mux_freqs)))
             if mux_gains is not None and not gencfg['has_gain']:
                 logger.warning("generator %d doesn't support gain config, but mux_gains was defined" % (ch))
             if mux_phases is not None and not gencfg['has_phase']:
@@ -1580,7 +1596,7 @@ class AbsQickProgram(ABC):
         for ch, cfg in self.gen_chs.items():
             soc.set_nyquist(ch, cfg['nqz'])
             if 'mixer_freq' in cfg:
-                soc.set_mixer_freq(ch, cfg['mixer_freq']['setval'])
+                soc.set_mixer_freq(ch, cfg['mixer_freq']['setval'], fullscale=cfg['mixer_fullscale'])
             if 'mux_tones' in cfg:
                 soc.config_mux_gen(ch, cfg['mux_tones'])
 
@@ -1618,6 +1634,8 @@ class AbsQickProgram(ABC):
 
         if (length % gencfg['samps_per_clk']) != 0:
             raise RuntimeError("Error: envelope lengths must be an integer multiple of %d"%(gencfg['samps_per_clk']))
+        if 'maxlen' in gencfg and self.envelopes[ch]['next_addr'] + length > gencfg['maxlen']:
+            raise RuntimeError("generator %d envelope memory holds %d samples, but the envelopes on it would need %d" % (ch, gencfg['maxlen'], self.envelopes[ch]['next_addr'] + length))
         # currently, all gens with envelopes use int16 for I and Q
         data = np.zeros((length, 2), dtype=np.int16)
 
@@ -1817,12 +1835,14 @@ class AbsQickProgram(ABC):
             Qick object
         """
         # for pyro compatibility, convert numpy arrays to Python lists
+        # a local QickSoc takes the arrays as they are, because the list conversion is slow on the board CPU
+        to_send = (lambda x: x.tolist()) if hasattr(soc, '_pyroUri') else (lambda x: x)
         for iCh, pulses in enumerate(self.envelopes):
             for name, pulse in pulses['envs'].items():
                 data = pulse['data']
                 assert data.dtype==np.int16
                 soc.load_envelope(iCh,
-                        data=data.tolist(),
+                        data=to_send(data),
                         addr=pulse['addr'])
 
         for ch, cfg in self.ro_chs.items():
@@ -1834,7 +1854,7 @@ class AbsQickProgram(ABC):
                 else:
                     weights = cfg['weights']
                 assert weights.dtype==np.int16
-                soc.load_weights(ch, weights.tolist())
+                soc.load_weights(ch, to_send(weights))
 
     def print_sg_mem(self, sg_idx=0, gen_file=False):
         """Prints the content of the SG envelope table memory to be loaded in an RTL simulation.
