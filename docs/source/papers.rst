@@ -20,7 +20,7 @@ QICK and AMD
 
 At a glance
 -----------
-**97 papers**: There are 4 papers on the QICK system itself, and 93 other papers across 10 quantum platforms and applications.
+**101 papers**: There are 4 papers on the QICK system itself, and 97 other papers across 10 quantum platforms and applications.
 
 *System & software*
 
@@ -36,9 +36,9 @@ At a glance
    :widths: 40 8
 
    * - `Superconducting circuits`_
-     - 62
+     - 65
    * - `Spin defects`_
-     - 8
+     - 9
    * - `Quantum dots`_
      - 5
    * - `Biological qubits`_
@@ -77,7 +77,7 @@ These stats were computed from the next section's list of QICK papers as of Sept
 
 Papers using QICK
 -----------------
-This list of academic papers that used the QICK was last updated October 30, 2026.
+This list of academic papers that used the QICK was last updated December 11, 2026.
 
 QICK system
 ^^^^^^^^^^^
@@ -100,6 +100,8 @@ Neural network + QICK
 
 Scaling
 """""""
+* `Malarchick, R. Latency-Preserving Rewrites and Translation Validation for Dynamic Quantum Circuits. (2026) <https://arxiv.org/abs/2611.19618>`_.
+* `Malarchick, R. Design-Time Conformance Checking for Pulse-Level Quantum Control. (2026) <https://arxiv.org/abs/2610.10427>`_.
 * `Hoyt, A. et al. QASMTrans: An End-to-End QASM Compilation Framework with Pulse Generation for Near-Term Quantum Devices (2026) <https://arxiv.org/abs/2602.05154>`_.
 * `Li, A. et al. NWQWorkflow: The Northwest Quantum Workflow (2026) <https://arxiv.org/abs/2601.15521>`_.
 * `Silva, A. et al. Manarat: A Scalable QICK-Based Control System for Superconducting Quantum Processors Supporting Synchronized Control of 10 Flux-Tunable Qubits. (2025) <https://arxiv.org/abs/2507.10676>`_.
@@ -131,6 +133,7 @@ Gates/couplers
 
 Coherence
 """""""""
+* `Bahrami, F. et al. Silicon dioxide-based Josephson junctions in superconducting qubits. (2026) <https://arxiv.org/abs/2612.10230>`_.
 * `Christiansen-Salameh, J. et al. TLS loss in superconducting resonators on epitaxial hBN thin films. (2026) <https://arxiv.org/abs/2610.12556>`_.
 * `DeRose, K. et al. Dissipation Enables Strongly Detuning-Dependent Interference in Pulsed Dynamical Decoupling. (2026) <https://arxiv.org/abs/2607.25176>`_.
 * `Olszewski, M. et al. Krypton-sputtered tantalum films for scalable high-performance quantum devices. (2026) <https://arxiv.org/abs/2601.20091>`_.
@@ -193,6 +196,7 @@ Open source control with the Qibo/QICK stack (Qibolab/Qibosoq)
 Spin defects
 ^^^^^^^^^^^^
 * `Park, J.-P. et al. An open-source FPGA control architecture for solid-state spin-photon interfaces. (2026) <https://doi.org/10.1140/epjqt/s40507-026-00555-2>`_.
+* `Dodson, A.D. et al. Optically-detected room-temperature spin-coherence from the GaV- in diamond. (2026) <https://arxiv.org/abs/2611.16281>`_.
 * `Marcenac, V. et al. Sub-nanosecond control for spin-defect quantum memories with a low-cost, compact FPGA platform. (2026) <https://arxiv.org/abs/2604.11743>`_.
 * `Katsumi, R. et al. Chiral microwave metasurface for controlling spins in diamond. (2026) <https://www.researchsquare.com/article/rs-9035542/v1>`_.
 * `Elmslie, T. et al. Homogeneous Microwave Delivery for Quantum Sensing with Nitrogen-Vacancy Centers at High Pressures. (2026) <https://arxiv.org/abs/2601.11725>`_.
