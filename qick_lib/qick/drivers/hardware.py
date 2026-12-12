@@ -313,7 +313,7 @@ class BiasAD5781:
     def set_volt(self, volt):
         """Set the voltage, return the actual (rounded) value that was set.
         """
-        regval, rounded = self._volt2reg(volt)
+        regval = self._volt2reg(volt)
         self.write_reg(reg="DAC_REG", val=regval)
         return self._reg2volt(regval)
 
