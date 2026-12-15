@@ -606,7 +606,9 @@ class FilterADMV8818:
     def set_filter(self, fc, bw, ftype):
         if not self.FILTER_IN_MHZ:
             fc *= 1000
-            bw *= 1000
+            # bw is only used for bandpass, and defaults to None in FilterChain.set_filter()
+            if bw is not None:
+                bw *= 1000
         # Low-pass.
         if ftype == 'lowpass':
             logger.debug("{}: setting {} filter type, fc = {:.2f} GHz.".format(self.__class__.__name__, ftype, fc))
