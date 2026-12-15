@@ -1177,9 +1177,10 @@ class RFQickSoc216V1Mixin(RFQickSocMixin):
             else:
                 gen.rfb_ch = None
         # Each of the middle two ADC tiles (225+226) maps to a pair of daughter cards.
+        # Tiles 224 and 227 (0 and 3) have no daughter card.
         for avg_buf in self.avg_bufs:
             tile, block = [int(a) for a in avg_buf.readout['adc']]
-            card = self.adc_cards[2*(tile-1) + block//2]
+            card = self.adc_cards[2*(tile-1) + block//2] if tile in (1, 2) else None
             chain_num = block % 2
             if card is not None:
                 avg_buf.rfb_ch = card.chains[chain_num]
