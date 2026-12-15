@@ -644,8 +644,10 @@ class DacRfCard216(DaughterCard216):
     GPIO_OUTPUTS = [("RFOUT5V0_EN%d"%(i), 0) for i in range(2)] + [None]*2
     NAME = 'RF Out'
     def disable_all(self):
-        for i in range(2):
-            self.switch_control["RFIN5V0CH%d_EN"%(i)] = 0
+        # this card's two 5V supplies (see GPIO_OUTPUTS); the card must be selected to reach its GPIO chip
+        with self.soc.board_sel.enable_context(self.CARDNUM_OFFSET + self.card_num):
+            for i in range(2):
+                self.switch_control["RFOUT5V0_EN%d"%(i)] = 0
 
 class DacDcCard216(DaughterCard216):
     NCH = 4
