@@ -772,6 +772,7 @@ class QickEmu:
         self._default_test_run_ns = getattr(self, "_default_test_run_ns", None)
         self._default_trace = getattr(self, "_default_trace", False)
         self._default_mr_len = getattr(self, "_default_mr_len", 0)
+        self._default_pre_run_delay_ns = getattr(self, "_default_pre_run_delay_ns", None)
 
         # Mock Drivers
         self.gens = [MockIpDriver(self, g['fullpath'], g['type']) for g in self.soccfg['gens']]
@@ -824,6 +825,7 @@ class QickEmu:
         mr_len: int = 0,
         trace: bool = False,
         verbose: bool = False,
+        pre_run_delay_ns: Optional[int] = None,
     ) -> "QickEmu":
         """Reset and return this emulator as a drop-in :class:`QickSoc` replacement.
 
@@ -846,6 +848,12 @@ class QickEmu:
             If ``True``, enable simulator build/run progress prints during
             acquire execution. SV testbench chatter remains suppressed when
             ``quiet=True``. Defaults to ``False`` for minimal output.
+        pre_run_delay_ns : int, optional
+            Default ``+PRE_RUN_DELAY_NS`` (0..100 ns) used by
+            :meth:`run_verilator_tb` when a call does not override it. ``None``
+            (the default) means 0 ns: runs are then bit-identical. Draw a value
+            yourself (e.g. ``random.randint(0, 100)``) to vary the start-up
+            between runs the way a board's free-running clocks do.
 
         Returns
         -------
@@ -856,6 +864,7 @@ class QickEmu:
         self._default_test_run_ns = test_run_ns
         self._default_mr_len = int(mr_len)
         self._default_trace = bool(trace)
+        self._default_pre_run_delay_ns = pre_run_delay_ns
         self._sim_verbose = bool(verbose)
         self._reset_soc_state(memdir=memdir)
         return self
@@ -868,6 +877,7 @@ class QickEmu:
         mr_len: int = 0,
         trace: bool = False,
         verbose: bool = False,
+        pre_run_delay_ns: Optional[int] = None,
     ) -> "QickEmu":
         """Compatibility alias for :meth:`prepare_emu`."""
         return self.prepare_emu(
@@ -877,6 +887,7 @@ class QickEmu:
             mr_len=mr_len,
             trace=trace,
             verbose=verbose,
+            pre_run_delay_ns=pre_run_delay_ns,
         )
 
     def __getitem__(self, key):
@@ -1286,20 +1297,23 @@ class QickEmu:
 
     @staticmethod
     def _auto_buf_lens(prog) -> Tuple[int, int]:
-        """Compute (ro_dec_len, ro_avg_len) from the program's first readout.
+        """Compute (ro_dec_len, ro_avg_len) covering every readout of the program.
 
-        Mirrors what ``acquire_decimated`` sizes its buffers to: one decimated
-        window per shot per rep, one accumulated sample per shot per rep.
+        The testbench drains all four averaging buffers with one length each, so
+        the values are the maximum over the program's readouts: one decimated
+        window per shot per rep, one accumulated sample per shot per rep. A
+        readout with a shorter window than the maximum gets extra trailing rows
+        in its CSV, which load_iq_decimated / load_iq_averaged trim away.
         """
         import functools, operator
         if not getattr(prog, "ro_chs", None):
             return 1000, 1
-        ch, ro = next(iter(prog.ro_chs.items()))
         total_count = functools.reduce(operator.mul, prog.loop_dims, 1)
-        trigs = ro.get("trigs", 1)
-        length = ro.get("length", 1)
-        ro_dec_len = int(total_count * trigs * length)
-        ro_avg_len = int(total_count * trigs)
+        ro_dec_len = max(
+            int(total_count * ro.get("trigs", 1) * ro.get("length", 1))
+            for ro in prog.ro_chs.values()
+        )
+        ro_avg_len = max(int(total_count * ro.get("trigs", 1)) for ro in prog.ro_chs.values())
         return max(ro_dec_len, 1), max(ro_avg_len, 1)
 
     def run_verilator_tb(
@@ -1348,8 +1362,9 @@ class QickEmu:
             the plusarg is omitted and the TB uses its built-in default.
         pre_run_delay_ns : int, optional
             Sets the ``+PRE_RUN_DELAY_NS`` plusarg used by the TB to wait
-            before replaying AXI start transactions. If ``None`` (default),
-            this method picks a fresh random delay in ``[0, 100]`` each run.
+            before replaying AXI start transactions (0..100 ns). If ``None``
+            (default), the value given to :meth:`prepare_emu` is used; when
+            that is also ``None`` the delay is 0 ns and runs are bit-identical.
         build : bool
             Run ``make verilate`` before ``make sim`` (default ``True``).
         verbose : bool, optional
@@ -1469,12 +1484,13 @@ class QickEmu:
             plusargs.append(f"+TEST_RUN_NS={int(test_run_ns)}")
 
         if pre_run_delay_ns is None:
-            # Verilator's $urandom stream is deterministic unless externally
-            # seeded. Pick the startup jitter in Python so repeated notebook
-            # runs naturally get different delays.
-            pre_run_delay_ns = int.from_bytes(os.urandom(2), "little") % 101
-        else:
-            pre_run_delay_ns = max(0, min(100, int(pre_run_delay_ns)))
+            pre_run_delay_ns = getattr(self, "_default_pre_run_delay_ns", None)
+        if pre_run_delay_ns is None:
+            # Deterministic by default: the same program gives bit-identical
+            # runs (the regression baseline depends on this). Pass a value —
+            # or draw one per run — to vary the start-up between runs.
+            pre_run_delay_ns = 0
+        pre_run_delay_ns = max(0, min(100, int(pre_run_delay_ns)))
         plusargs.append(f"+PRE_RUN_DELAY_NS={pre_run_delay_ns}")
 
         if trace:
