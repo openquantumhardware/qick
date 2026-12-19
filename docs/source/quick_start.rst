@@ -682,11 +682,10 @@ Anyone on the RFSoC's network can reach the Pyro4 server (either by
 first finding and accessing the nameserver, or by scanning for the Pyro4
 server directly) and get access to the ``QickSoc`` object; in addition,
 the Pyro4 server uses the insecure ``pickle`` serializer which can be
-abused to execute arbitrary commands as root.
+abused to execute arbitrary commands as root. **We strongly discourage
+use of Pyro4 on an untrusted network.**
 
-If you use Pyro4, you should therefore put the RFSoC on a network you
-trust as much as you trust every machine that will run QICK programs on
-it. You should consider using Pyro4's support for shared-secret (HMAC)
+You should consider using Pyro4's support for shared-secret (HMAC)
 authentication, see its documentation:
 https://pyro4.readthedocs.io/en/stable/security.html
 
