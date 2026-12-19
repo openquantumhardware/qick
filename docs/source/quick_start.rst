@@ -672,6 +672,23 @@ port forwarding:
    (since you’re otherwise exposing the Jupyter server to the network
    again, just through your PC instead of directly from the RFSoC).
 
+Restrict Pyro4 access
+^^^^^^^^^^^^^^^^^^^^^
+
+If you use the optional Pyro4 remote-control setup (the ``pyro4`` demo
+notebooks and the ``qick.pyro`` module), note that the QICK Pyro4 server
+runs with root privileges and does not authenticate clients by default.
+Anyone on the RFSoC's network can reach the Pyro4 server (either by
+first finding and accessing the nameserver, or by scanning for the Pyro4
+server directly) and get access to the ``QickSoc`` object; in addition,
+the Pyro4 server uses the insecure ``pickle`` serializer which can be
+abused to execute arbitrary commands as root. **We strongly discourage
+use of Pyro4 on an untrusted network.**
+
+You should consider using Pyro4's support for shared-secret (HMAC)
+authentication, see its documentation:
+https://pyro4.readthedocs.io/en/stable/security.html
+
 Copy the QICK tools onto your RFSoC
 -----------------------------------
 
