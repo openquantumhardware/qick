@@ -15,6 +15,10 @@ exposed to Python through ``qick.drivers.tproc.AxisTProc64x32_x8``; programs
 are written with ``qick.asm_v1.QickProgram``.
 
 .. note::
+ The documentation below is up to date but is limited in scope. An additional resource is this manual for a prototype version of the tProc v1 (with a slightly different ASM instruction set, but close enough to help you understand the actual instruction set).
+   :download:`tProcessor_64_and_Signal_Generator_V4.pdf <files/tProcessor_64_and_Signal_Generator_V4.pdf>`
+
+.. note::
   **This is legacy hardware.** tProc v1 is still real, supported hardware --
   many older QICK boards run it, and this page documents it accurately for
   that reason -- but it is **not** the recommended starting point for a new
