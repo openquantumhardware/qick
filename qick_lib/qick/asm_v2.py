@@ -450,8 +450,9 @@ class QickPulse(SimpleClass):
     _fields = ['waveforms']
 
     SPECIAL_WAVEFORMS = {
-            "dummy": Waveform(freq=0, phase=0, env=0, gain=0, length=3, conf=0, name="dummy"),
-            "phrst": Waveform(freq=0, phase=0, env=0, gain=0, length=3, conf=0b010000, name="phrst"),
+            # conf=1 is outsel="dds"
+            "dummy": Waveform(freq=0, phase=0, env=0, gain=0, length=3, conf=1, name="dummy"),
+            "phrst": Waveform(freq=0, phase=0, env=0, gain=0, length=3, conf=0b010001, name="phrst"),
             }
 
     def __init__(self, prog: 'QickProgramV2', ch_mgr: 'AbsRegisterManager', params: dict={}):
